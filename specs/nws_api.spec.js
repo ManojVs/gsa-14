@@ -1,0 +1,30 @@
+const { expect } = require('chai');const sinon = require('sinon');
+const { NWSWeatherAPI, NWSCache, NWSConfig, ValidationError} = require('../nws_api');
+describe('NWSCache', () => { let cache;
+ beforeEach(() => { cache = new NWSCache(); sinon.stub(Date, 'now').returns(1000); });
+ afterEach(() => { sinon.restore(); });
+ it('set and get cache values', () => { const testData = { test: 'data' }; cache.set('test_key', testData, 60);
+ const result = cache.get('test_key'); expect(result).to.deep.equal(testData); });
+ it('cache expiry works', () => { const testData = { test: 'data' }; // Set with very short TTL cache.set('test_key', testData, -1);
+ const result = cache.get('test_key'); expect(result).to.be.null; });
+ it('cache miss for non-existent key', () => { const result = cache.get('non_existent_key'); expect(result).to.be.null; });
+ it('clear cache removes all entries', () => { cache.set('test_key', { test: 'data' }, 60); cache.clear();
+ const result = cache.get('test_key'); expect(result).to.be.null; });
+ it('clean expired entries', () => { // Add expired entry cache.set('expired_key', { test: 'data' }, -1); // Add valid entry cache.set('valid_key', { test: 'data' }, 60);
+ cache.cleanExpired();
+ expect(cache.get('expired_key')).to.be.null; expect(cache.get('valid_key')).to.not.be.null; });});
+describe('NWSWeatherAPI', () => { let api;
+ beforeEach(() => { api = new NWSWeatherAPI('TestApp/1.0 (test@example.com)'); });
+ afterEach(() => { sinon.restore(); });
+ it('initialization with custom values', () => { const customApi = new NWSWeatherAPI( 'CustomApp/1.0', 'https://custom-api.example.com', 300, 5000 );
+ expect(customApi.userAgent).to.equal('CustomApp/1.0'); expect(customApi.baseUrl).to.equal('https://custom-api.example.com'); expect(customApi.cacheExpiry).to.equal(300); expect(customApi.timeout).to.equal(5000); });
+ it('initialization with defaults', () => { const defaultApi = new NWSWeatherAPI();
+ expect(defaultApi.userAgent).to.equal(NWSConfig.USER_AGENT_STR); expect(defaultApi.baseUrl).to.equal(NWSConfig.BASE_URL); });
+ it('basic properties are set correctly', () => { expect(api.userAgent).to.equal('TestApp/1.0 (test@example.com)'); expect(api.cache).to.be.instanceOf(NWSCache); expect(api.client).to.exist; });
+ it('cache operations work correctly', () => { // Test that API has a cache instance expect(api.cache).to.be.instanceOf(NWSCache);
+ // Test clearing cache api.clearCache(); expect(api.cache).to.exist;
+ // Test cleaning cache api.cleanCache(); expect(api.cache).to.exist; });
+ it('getPoints with invalid latitude throws validation error', async () => { try { await api.getPoints(91, -77.0364); throw new Error('Expected ValidationError not thrown'); } catch (err) { expect(err).to.be.instanceOf(ValidationError); }
+ try { await api.getPoints(-91, -77.0364); throw new Error('Expected ValidationError not thrown'); } catch (err) { expect(err).to.be.instanceOf(ValidationError); } });
+ it('getPoints with invalid longitude throws validation error', async () => { try { await api.getPoints(38.8951, 181); throw new Error('Expected ValidationError not thrown'); } catch (err) { expect(err).to.be.instanceOf(ValidationError); }
+ try { await api.getPoints(38.8951, -181); throw new Error('Expected ValidationError not thrown'); } catch (err) { expect(err).to.be.instanceOf(ValidationError); } });});

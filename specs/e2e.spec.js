@@ -1,0 +1,6 @@
+const { expect } = require('chai');const { NWSWeatherAPI } = require('../nws_api');const { parseForecast } = require('../nws_utils');
+describe('NWSWeatherAPI End to End Test', function () { // increase timeout for live API calls this.timeout(20000);
+ let api; let coordinates; let forecast; const latitude = 37.7749; const longitude = -122.4194;
+ before(async () => { api = new NWSWeatherAPI('TestApp/1.0 (test@example.com)'); const forecastData = await api.getForecast(latitude, longitude); coordinates = forecastData.geometry.coordinates[0]; forecast = parseForecast(forecastData); });
+ it('has more than 5 periods', () => { expect(forecast.periods.length).to.be.greaterThan(5); });
+ it('regional geometry data matches expected coordinates', () => { expect(coordinates).to.deep.include([ -122.3931, 37.7639 ]); expect(coordinates).to.deep.include([ -122.3987, 37.7857 ]); expect(coordinates).to.deep.include([ -122.42070000000001, 37.7594 ]); expect(coordinates).to.deep.include([ -122.42630000000001, 37.7812 ]); });});
